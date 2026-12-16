@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winnipeg Checkstop Alert</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121820;
+      --border: #1e2a38;
+      --green: #00e676;
+      --blue: #00b0ff;
+      --red: #ff1744;
+      --text: #e0f0ff;
+      --muted: #8aa0b8;
+      --glow-green: 0 0 12px rgba(0, 230, 118, 0.45);
+      --glow-blue: 0 0 12px rgba(0, 176, 255, 0.4);
+      --glow-red: 0 0 18px rgba(255, 23, 68, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      background-image:
+        radial-gradient(ellipse at 20% 0%, rgba(0, 176, 255, 0.07) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 100%, rgba(0, 230, 118, 0.06) 0%, transparent 50%);
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: rgba(18, 24, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+      box-shadow: var(--glow-green);
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, var(--green), var(--blue));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      transition: all 0.3s ease;
+    }
+
+    .status-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: var(--glow-green);
+      animation: pulse 2s infinite;
+    }
+
+    .status-pill.alert {
+      border-color: var(--red);
+      background: rgba(255, 23, 68, 0.12);
+      color: var(--red);
+      box-shadow: var(--glow-red);
+    }
+
+    .status-pill.alert .dot {
+      background: var(--red);
+      box-shadow: var(--glow-red);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .alert-banner {
+      display: none;
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      border: 1px solid var(--red);
+      background: rgba(255, 23, 68, 0.12);
+      color: #ff8a9b;
+      box-shadow: var(--glow-red);
+      font-weight: 600;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .alert-banner.visible {
+      display: flex;
+    }
+
+    .alert-banner .icon {
+      font-size: 1.4rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 0.85rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .card-header h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .card-body {
+      padding: 1rem 1.1rem;
+      flex: 1;
+    }
+
+    .card-body.map {
+      padding: 0;
+      min-height: 340px;
+      position: relative;
+    }
+
+    .card-body.map iframe {
+      width: 100%;
+      height: 100%;
+      min-height: 340px;
+      border: 0;
+      display: block;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-green {
+      background: rgba(0, 230, 118, 0.12);
+      color: var(--green);
+      border-color: rgba(0, 230, 118, 0.35);
+    }
+
+    .btn-green:hover {
+      background: rgba(0, 230, 118, 0.22);
+      box-shadow: var(--glow-green);
+    }
+
+    .btn-blue {
+      background: rgba(0, 176, 255, 0.12);
+      color: var(--blue);
+      border-color: rgba(0, 176, 255, 0.35);
+    }
+
+    .btn-blue:hover {
+      background: rgba(0, 176, 255, 0.22);
+      box-shadow: var(--glow-blue);
+    }
+
+    .btn-red {
+      background: rgba(255, 23, 68, 0.15);
+      color: var(--red);
+      border-color: rgba(255, 23, 68, 0.4);
+    }
+
+    .btn-red:hover {
+      background: rgba(255, 23, 68, 0.25);
+      box-shadow: var(--glow-red);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.9rem;
+    }
+
+    .info-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .info-list li {
+      display: flex;
+      gap: 0.6rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .info-list li strong {
+      color: var(--text);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .tag-green {
+      background: rgba(0, 230, 118, 0.15);
+      color: var(--green);
+    }
+
+    .tag-blue {
+      background: rgba(0, 176, 255, 0.15);
+      color: var(--blue);
+    }
+
+    .tag-red {
+      background: rgba(255, 23, 68, 0.18);
+      color: var(--red);
+    }
+
+    .report-item {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .report-item:last-child {
+      border-bottom: none;
+    }
+
+    .report-item .meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      background: #0d131a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      min-width: 200px;
+      flex: 1;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(0, 176, 255, 0.2);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 1rem;
+    }
+
+    footer a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    .disclaimer {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🚦</div>
+      <h1>Winnipeg Checkstop Alert</h1>
+    </div>
+    <div class="status-pill" id="statusPill">
+      <span class="dot"></span>
+      <span id="statusText">Monitoring sources…</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="alert-banner" id="alertBanner">
+      <span class="icon">⚠️</span>
+      <div>
+        <div id="alertTitle">CHECKSTOP CONFIRMED</div>
+        <div style="font-weight:400;font-size:0.9rem;margin-top:0.2rem" id="alertDetail">
+          Active report detected — see details below.
+        </div>
+      </div>
+    </div>
+
+    <!-- Sources & Actions -->
+    <section class="card full-width">
+      <div class="card-header">
+        <h2>📡 Live Sources</h2>
+        <span class="tag tag-blue">Public feeds</span>
+      </div>
+      <div class="card-body">
+        <ul class="info-list">
+          <li>
+            <span class="tag tag-green">FB</span>
+            <span>
+              <strong>Checkstop Alert Winnipeg</strong> — community reports of checkstops, photo radar &amp; road issues.
+              <a href="https://www.facebook.com/groups/164790806882646/" target="_blank" rel="noopener" style="color:var(--blue)">Open group ↗</a>
+            </span>
+          </li>
+          <li>
+            <span class="tag tag-blue">WAZE</span>
+            <span>
+              <strong>Waze Live Map</strong> — community-reported police / checkstop markers appear in real time.
+            </span>
+          </li>
+          <li>
+            <span class="tag tag-blue">MAPS</span>
+            <span>
+              <strong>Google Maps Traffic</strong> — useful for congestion that often accompanies active enforcement.
+            </span>
+          </li>
+        </ul>
+
+        <div class="btn-row">
+          <a class="btn btn-green" href="https://www.facebook.com/groups/164790806882646/" target="_blank" rel="noopener">
+            Open Facebook Group
+          </a>
+          <a class="btn btn-blue" href="https://www.waze.com/live-map?lat=49.895&lon=-97.138&zoom=12" target="_blank" rel="noopener">
+            Open Waze Live Map
+          </a>
+          <a class="btn btn-blue" href="https://www.google.com/maps/@49.895,-97.138,12z/data=!5m1!1e1" target="_blank" rel="noopener">
+            Google Maps (Traffic)
+          </a>
+          <button class="btn btn-red" id="markAlertBtn" type="button">
+            Mark Checkstop Active
+          </button>
+          <button class="btn btn-green" id="clearAlertBtn" type="button" style="display:none">
+            Clear Alert
+          </button>
+        </div>
+
+        <p class="disclaimer">
+          Direct automated scraping of Facebook groups or private map layers is blocked by the platforms.
+          This page surfaces the public sources and gives you a one-click red alert when you confirm a report.
+        </p>
+      </div>
+    </section>
+
+    <div class="grid">
+      <!-- Waze Map -->
+      <section class="card">
+        <div class="card-header">
+          <h2>🗺️ Waze Live Map — Winnipeg</h2>
+          <span class="tag tag-blue">Police markers</span>
+        </div>
+        <div class="card-body map">
+          <iframe
+            src="https://embed.waze.com/iframe?zoom=12&lat=49.895&lon=-97.138&ct=livemap"
+            title="Waze Live Map Winnipeg"
+            loading="lazy"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </section>
+
+      <!-- Google Maps -->
+      <section class="card">
+        <div class="card-header">
+          <h2>📍 Google Maps — Traffic</h2>
+          <span class="tag tag-blue">Congestion</span>
+        </div>
+        <div class="card-body map">
+          <iframe
+            src="https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d82240!2d-97.138!3d49.895!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e0!3m2!1sen!2sca!4v1700000000000!5m1!1e1"
+            title="Google Maps Winnipeg Traffic"
+            loading="lazy"
+            allowfullscreen
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
+        </div>
+      </section>
+    </div>
+
+    <!-- Manual / Local reports -->
+    <section class="card full-width">
+      <div class="card-header">
+        <h2>📝 Local Notes / Confirmed Reports</h2>
+        <span class="tag tag-green">Your device only</span>
+      </div>
+      <div class="card-body">
+        <div class="controls">
+          <input type="text" id="reportInput" placeholder="e.g. Checkstop on Pembina Hwy near Grant Ave — northbound" />
+          <button class="btn btn-green" id="addReportBtn" type="button">Add Report</button>
+        </div>
+        <div id="reportsList" style="margin-top:1rem">
+          <!-- filled by JS -->
+        </div>
+        <p class="disclaimer">
+          Reports are stored only in this browser (localStorage). They are not sent anywhere.
+          Use this to keep a personal log while you watch the Facebook group and Waze.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Informational tool only · Drive sober · Checkstops are legal enforcement ·
+      <a href="https://www.facebook.com/groups/164790806882646/" target="_blank" rel="noopener">Checkstop Alert Winnipeg</a>
+    </p>
+    <p style="margin-top:0.4rem">Not affiliated with Winnipeg Police Service or the Facebook group.</p>
+  </footer>
+
+  <script>
+    const statusPill = document.getElementById("statusPill");
+    const statusText = document.getElementById("statusText");
+    const alertBanner = document.getElementById("alertBanner");
+    const alertTitle = document.getElementById("alertTitle");
+    const alertDetail = document.getElementById("alertDetail");
+    const markAlertBtn = document.getElementById("markAlertBtn");
+    const clearAlertBtn = document.getElementById("clearAlertBtn");
+    const reportInput = document.getElementById("reportInput");
+    const addReportBtn = document.getElementById("addReportBtn");
+    const reportsList = document.getElementById("reportsList");
+
+    const STORAGE_KEY = "wpg_checkstop_reports_v1";
+    const ALERT_KEY = "wpg_checkstop_alert_v1";
+
+    function loadReports() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveReports(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function renderReports() {
+      const list = loadReports();
+      if (!list.length) {
+        reportsList.innerHTML = `<p style="color:var(--muted);font-size:0.9rem">No local reports yet. Add one above or mark an alert when you confirm a checkstop.</p>`;
+        return;
+      }
+      reportsList.innerHTML = list
+        .map(
+          (r, i) => `
+        <div class="report-item">
+          <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:flex-start">
+            <div>
+              <span class="tag tag-red" style="margin-right:0.4rem">ACTIVE</span>
+              ${escapeHtml(r.text)}
+              <div class="meta">${r.time}</div>
+            </div>
+            <button class="btn btn-red" style="padding:0.3rem 0.6rem;font-size:0.75rem" data-idx="${i}">Remove</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      reportsList.querySelectorAll("button[data-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.idx);
+          const next = loadReports().filter((_, i) => i !== idx);
+          saveReports(next);
+          renderReports();
+          if (!next.length) setAlert(false);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setAlert(active, detail = "") {
+      if (active) {
+        statusPill.classList.add("alert");
+        statusText.textContent = "CHECKSTOP ACTIVE";
+        alertBanner.classList.add("visible");
+        alertDetail.textContent = detail || "Community or local report confirmed — drive carefully.";
+        markAlertBtn.style.display = "none";
+        clearAlertBtn.style.display = "inline-flex";
+        localStorage.setItem(ALERT_KEY, JSON.stringify({ active: true, detail, ts: Date.now() }));
+      } else {
+        statusPill.classList.remove("alert");
+        statusText.textContent = "Monitoring sources…";
+        alertBanner.classList.remove("visible");
+        markAlertBtn.style.display = "inline-flex";
+        clearAlertBtn.style.display = "none";
+        localStorage.removeItem(ALERT_KEY);
+      }
+    }
+
+    markAlertBtn.addEventListener("click", () => {
+      const text = reportInput.value.trim() || "Checkstop reported via community sources";
+      const now = new Date().toLocaleString();
+      const list = loadReports();
+      list.unshift({ text, time: now });
+      saveReports(list);
+      renderReports();
+      setAlert(true, text);
+      reportInput.value = "";
+    });
+
+    clearAlertBtn.addEventListener("click", () => {
+      setAlert(false);
+    });
+
+    addReportBtn.addEventListener("click", () => {
+      const text = reportInput.value.trim();
+      if (!text) return;
+      const now = new Date().toLocaleString();
+      const list = loadReports();
+      list.unshift({ text, time: now });
+      saveReports(list);
+      renderReports();
+      setAlert(true, text);
+      reportInput.value = "";
+    });
+
+    reportInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addReportBtn.click();
+    });
+
+    // Restore previous state
+    (function init() {
+      renderReports();
+      try {
+        const saved = JSON.parse(localStorage.getItem(ALERT_KEY) || "null");
+        if (saved && saved.active) {
+          setAlert(true, saved.detail || "");
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
